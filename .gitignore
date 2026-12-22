@@ -1,0 +1,10 @@
+.DS_Store
+/build/bin/
+/build/ffmpeg/
+/frontend/wailsjs/
+# Wails makes these files again for each build.
+/build/darwin/
+/build/windows/*
+!/build/windows/installer/
+/build/windows/installer/*
+!/build/windows/installer/project.nsi

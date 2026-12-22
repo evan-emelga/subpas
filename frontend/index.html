@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>SubPas</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <span class="name">SubPas</span>
+    <div class="language" role="group" aria-label="Bahasa / Language">
+      <button type="button" data-lang="id" lang="id">Indonesia</button>
+      <button type="button" data-lang="en" lang="en">English</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="message" role="status">
+      <h1 id="title"></h1>
+      <p id="text"></p>
+    </div>
+
+    <div class="files">
+      <div class="file" id="video-row">
+        <div class="about">
+          <span class="label" id="video-label"></span>
+          <span class="filename" id="video-name"></span>
+          <span class="details" id="video-details"></span>
+        </div>
+        <button type="button" class="plain" id="video-pick"></button>
+      </div>
+      <div class="file" id="subtitle-row">
+        <div class="about">
+          <span class="label" id="subtitle-label"></span>
+          <span class="filename" id="subtitle-name"></span>
+          <span class="details" id="subtitle-details"></span>
+        </div>
+        <button type="button" class="plain" id="subtitle-pick"></button>
+      </div>
+    </div>
+
+    <div class="film" id="film" hidden>
+      <div class="strip" id="strip">
+        <div class="fill" id="fill"></div>
+        <svg id="lines" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div id="ticks" aria-hidden="true"></div>
+      </div>
+      <ol class="points" id="points"></ol>
+    </div>
+
+    <div class="actions" id="actions"></div>
+
+    <div class="extras" id="extras" hidden>
+      <div class="extra">
+        <div class="about">
+          <strong id="nudge-title"></strong>
+          <span class="details" id="nudge-text"></span>
+        </div>
+        <div class="nudge">
+          <button type="button" class="plain" id="earlier"></button>
+          <output id="nudge-value" for="earlier later"></output>
+          <button type="button" class="plain" id="later"></button>
+        </div>
+      </div>
+      <div class="extra">
+        <div class="about">
+          <strong id="mkv-title"></strong>
+          <span class="details" id="mkv-text"></span>
+        </div>
+        <button type="button" class="plain" id="mkv"></button>
+      </div>
+    </div>
+  </main>
+
+  <script src="text.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

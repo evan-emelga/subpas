@@ -1,0 +1,14 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "SubPas",
+  "outputfilename": "SubPas",
+  "frontend:dir": "frontend",
+  "author": { "name": "Evan Emelga" },
+  "info": {
+    "companyName": "SubPas",
+    "productName": "SubPas",
+    "productVersion": "0.1.0",
+    "copyright": "Copyright 2026 Evan Emelga",
+    "comments": "Fits a subtitle to a video"
+  }
+}
