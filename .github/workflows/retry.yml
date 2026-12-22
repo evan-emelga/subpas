@@ -1,0 +1,40 @@
+name: Retry
+
+# GitHub stops a job that gets no computer within 15 minutes, and no setting
+# makes that wait longer. This happens to the macOS job when GitHub is busy.
+# This workflow starts such a job again. A job that failed in a step stays failed.
+on:
+  workflow_run:
+    workflows: [Build]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  retry:
+    # GitHub allows 50 more attempts for each run.
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion != 'success' &&
+      github.event.workflow_run.run_attempt <= 50
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ github.event.workflow_run.id }}
+    steps:
+      - name: Start the job again if it got no computer
+        run: |
+          jobs=$(gh api "repos/$GH_REPO/actions/runs/$RUN/jobs" \
+            --jq '.jobs[] | select(.conclusion == "cancelled" or .conclusion == "failure") | .id')
+          for job in $jobs; do
+            messages=$(gh api "repos/$GH_REPO/check-runs/$job/annotations" --jq '.[].message')
+            if [[ $messages == *"not acquired by Runner"* ]]; then
+              gh run rerun --job "$job"
+              echo "Started job $job again."
+              exit
+            fi
+          done
+          echo "Each job got a computer. Nothing to start again."
