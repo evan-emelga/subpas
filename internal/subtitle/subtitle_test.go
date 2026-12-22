@@ -141,3 +141,15 @@ func TestLanguage(t *testing.T) {
 		}
 	}
 }
+
+func TestImpossibleTimesAreIgnored(t *testing.T) {
+	const good = "1\n00:00:01,000 --> 00:00:03,000\nHalo\n\n"
+	for name, junk := range map[string]string{
+		"srt":      good + "2\n99:59:59,000 --> 99:59:59,999\nIklan\n",
+		"microdvd": "{25}{75}Halo\n{999999999999999999}{9999999999999999999}Iklan\n",
+	} {
+		if c := parse(t, junk, 25).Cues; len(c) != 1 || c[0].Text != "Halo" {
+			t.Errorf("%s: %+v", name, c)
+		}
+	}
+}

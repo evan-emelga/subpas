@@ -193,3 +193,11 @@ func TestRandomInputDoesNotPanic(t *testing.T) {
 		Verify(ref, corrected(cues, r), 10)
 	}
 }
+
+func TestJunkLineAtTheEnd(t *testing.T) {
+	cues := append(times(t, "friday.fr"), Span{35999, 35999.9})
+	r := mustAlign(t, film(t), cues)
+	if !r.Sure() || len(r.Segments) != 1 || math.Abs(r.At(len(cues)-1)+11.1) > 0.4 {
+		t.Error("the junk line changed the result")
+	}
+}

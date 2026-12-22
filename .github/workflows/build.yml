@@ -1,0 +1,162 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  WAILS: github.com/wailsapp/wails/v2/cmd/wails@v2.17.4
+
+jobs:
+  # Windows needs no C code from us, so Linux can build the app, ffmpeg and the
+  # installer. The next job tests them on a real Windows computer.
+  windows-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Install build tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends gcc-mingw-w64-x86-64 nasm nsis
+      - uses: actions/cache@v6
+        id: ffmpeg
+        with:
+          path: build/ffmpeg/windows
+          key: ffmpeg-windows-${{ hashFiles('scripts/build-ffmpeg.sh') }}
+      - name: Build ffmpeg
+        if: steps.ffmpeg.outputs.cache-hit != 'true'
+        run: scripts/build-ffmpeg.sh windows
+      - name: Set the version
+        run: scripts/set-version.sh "$GITHUB_REF" >> "$GITHUB_ENV"
+      - name: Check the code
+        run: |
+          test -z "$(gofmt -l .)"
+          GOOS=windows go vet ./...
+      - name: Build the app and the installer
+        run: go run "$WAILS" build -platform windows/amd64 -skipbindings -trimpath -webview2 embed -nsis -installscope user -nocolour
+      - name: Collect the files
+        run: |
+          mkdir -p dist portable/SubPas
+          ls -l build/bin
+          mv build/bin/SubPas-amd64-installer.exe "dist/SubPas-$VERSION-windows-setup.exe"
+          cp build/bin/SubPas.exe build/ffmpeg/windows/* THIRD_PARTY.md portable/SubPas/
+          (cd portable && zip -qr "../dist/SubPas-$VERSION-windows-portable.zip" SubPas)
+          ls -l dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: dist/*
+          if-no-files-found: error
+
+  windows-test:
+    needs: windows-build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows
+          path: dist
+      - name: Install the app and use it
+        shell: pwsh
+        run: scripts/windows-check.ps1 -Dist dist -Screenshots screenshots
+      - name: Run the tests with the ffmpeg from the app
+        shell: pwsh
+        run: |
+          Expand-Archive (Get-Item dist/*portable.zip) portable
+          $env:PATH = "$PWD\portable\SubPas;$env:PATH"
+          go test ./...
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: windows-screenshots
+          path: screenshots
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/cache@v6
+        id: ffmpeg
+        with:
+          path: build/ffmpeg/macos
+          key: ffmpeg-macos-${{ hashFiles('scripts/build-ffmpeg.sh') }}
+      - name: Build ffmpeg
+        if: steps.ffmpeg.outputs.cache-hit != 'true'
+        run: |
+          brew install --quiet nasm
+          scripts/build-ffmpeg.sh macos
+      - name: Run the tests with the ffmpeg from the app
+        run: PATH="$PWD/build/ffmpeg/macos:$PATH" go test ./...
+      - name: Set the version
+        run: scripts/set-version.sh "$GITHUB_REF" >> "$GITHUB_ENV"
+      - name: Build the app
+        run: go run "$WAILS" build -platform darwin/universal -skipbindings -trimpath -nocolour
+      - name: Make the disk image
+        run: |
+          app=build/bin/SubPas.app
+          mkdir -p "$app/Contents/Resources" dist image
+          cp build/ffmpeg/macos/* THIRD_PARTY.md "$app/Contents/Resources/"
+          codesign --force --deep --sign - "$app"
+          codesign --verify --deep --strict "$app"
+          for program in "$app/Contents/MacOS/SubPas" "$app"/Contents/Resources/ff{mpeg,probe}; do
+            lipo "$program" -verify_arch arm64 x86_64
+          done
+          cp -R "$app" image/
+          ln -s /Applications image/Applications
+          hdiutil create -quiet -volname SubPas -srcfolder image -format UDZO "dist/SubPas-$VERSION-macos.dmg"
+          ls -l dist
+      - name: Use the app from the disk image
+        run: |
+          hdiutil attach -quiet -mountpoint /tmp/subpas dist/*.dmg
+          scripts/macos-check.sh /tmp/subpas/SubPas.app
+          hdiutil detach -quiet /tmp/subpas
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows-test, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows
+          path: files
+      - uses: actions/download-artifact@v8
+        with:
+          name: macos
+          path: files
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          (cd files && sha256sum -- * | tee SHA256SUMS.txt)
+          sed "s/VERSION/$version/g" .github/release-notes.md > notes.md
+          gh release create "$GITHUB_REF_NAME" files/* --verify-tag --title "SubPas $version" --notes-file notes.md

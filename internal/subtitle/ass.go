@@ -52,8 +52,9 @@ func parseASS(lines []string) *File {
 			}
 			start, ok1 := parseAssClock(fields[doc.startCol])
 			end, ok2 := parseAssClock(fields[doc.endCol])
-			if ok1 && ok2 {
-				f.Cues = append(f.Cues, Cue{Start: start, End: end, Text: fields[doc.columns-1], line: i})
+			c := Cue{Start: start, End: end, Text: fields[doc.columns-1], line: i}
+			if ok1 && ok2 && c.valid() {
+				f.Cues = append(f.Cues, c)
 			}
 		}
 	}

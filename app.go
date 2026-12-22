@@ -114,6 +114,9 @@ func inspect(ctx context.Context, path string) (File, error) {
 		f.Kind, f.Lines, f.Language = "subtitle", len(s.Cues), s.Language()
 		return f, nil
 	}
+	if !isVideo(path) {
+		return File{}, errNotVideo
+	}
 	info, err := media.Probe(ctx, path)
 	if err != nil || info.Codec == "" {
 		return File{}, errNotVideo
@@ -121,6 +124,12 @@ func inspect(ctx context.Context, path string) (File, error) {
 	f.Kind, f.Duration, f.Codec = "video", info.Duration, info.Codec
 	f.Width, f.Height, f.HDR = info.Width, info.Height, info.HDR
 	return f, nil
+}
+
+// isVideo checks the file type by name. Play gives the file to the system, which
+// also decides by name, so a script must never pass as a video.
+func isVideo(path string) bool {
+	return slices.Contains(videoTypes, strings.ToLower(filepath.Ext(path)))
 }
 
 func onlySubtitle(dir string) string {
@@ -181,6 +190,9 @@ func state(c align.Check) string {
 
 // Match finds the time correction. It sends "progress" events.
 func (a *App) Match(video, sub string) (Result, error) {
+	if !isVideo(video) {
+		return Result{}, errNotVideo
+	}
 	ctx, done := a.begin()
 	defer done()
 	m, err := job.Run(ctx, video, sub, func(s job.Stage, f float64) { a.progress(string(s), f) })
@@ -235,6 +247,9 @@ func (a *App) Play() error {
 	m, err := a.current()
 	if err != nil {
 		return err
+	}
+	if !isVideo(m.Info.Path) {
+		return errNotVideo
 	}
 	return openFile(m.Info.Path)
 }

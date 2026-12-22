@@ -71,6 +71,7 @@ var ratios = func() []float64 {
 
 // Align finds the best ratio and offsets. cues must be in order of start time.
 func Align(ref Signal, cues []Span) (Result, error) {
+	cues = withoutOutliers(cues)
 	if len(cues) < minCues || float64(len(ref.Values))*ref.Step < 60 {
 		return Result{}, ErrTooShort
 	}
@@ -124,6 +125,18 @@ func each(segments []Segment, count int, f func(first, end int, offset float64))
 		}
 		f(s.First, end, s.Offset)
 	}
+}
+
+// withoutOutliers drops the lines after a pause of more than an hour, such as an
+// advertisement at 9:59:59. They would make the rest look thin. At still gives
+// them the offset of the last part.
+func withoutOutliers(cues []Span) []Span {
+	for i := 1; i < len(cues); i++ {
+		if cues[i].Start-cues[i-1].Start > 3600 {
+			return cues[:i]
+		}
+	}
+	return cues
 }
 
 // Sure tells whether the cues belong to the reference. In tests with real films,

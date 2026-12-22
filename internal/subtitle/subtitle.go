@@ -22,6 +22,12 @@ import (
 // ErrUnsupported means that the file is not a text subtitle that we can read.
 var ErrUnsupported = errors.New("not a supported text subtitle")
 
+// MaxTime is the latest time that a real subtitle can have. Some files have a
+// junk line at 99:59:59, and a search that long needs too much memory.
+const MaxTime = 12 * time.Hour
+
+func (c Cue) valid() bool { return c.Start >= 0 && c.End > c.Start && c.End <= MaxTime }
+
 // Cue is one subtitle line on the screen.
 type Cue struct {
 	Start, End time.Duration

@@ -278,12 +278,7 @@ func (m *Match) Save(nudge time.Duration) (Saved, error) {
 			return Saved{}, err
 		}
 	}
-	part := out.Path + ".part"
-	if err := os.WriteFile(part, data, 0o644); err != nil {
-		return Saved{}, err
-	}
-	if err := os.Rename(part, out.Path); err != nil {
-		_ = os.Remove(part)
+	if err := replace(out.Path, data); err != nil {
 		return Saved{}, err
 	}
 	m.written = data
@@ -318,6 +313,25 @@ func (m *Match) render(nudge time.Duration) []byte {
 func seconds(s float64) time.Duration { return time.Duration(s * float64(time.Second)) }
 
 func withoutExt(path string) string { return strings.TrimSuffix(path, filepath.Ext(path)) }
+
+// replace writes a new file first, so that a full disk or a crash cannot leave
+// half a subtitle.
+func replace(path string, data []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), "subpas-*.part")
+	if err != nil {
+		return err
+	}
+	_, err = tmp.Write(data)
+	// The TV box must be able to read the file.
+	err = errors.Join(err, tmp.Chmod(0o644), tmp.Close())
+	if err == nil {
+		err = os.Rename(tmp.Name(), path)
+	}
+	if err != nil {
+		_ = os.Remove(tmp.Name())
+	}
+	return err
+}
 
 func backup(path string, data []byte) (string, error) {
 	for n := 1; n < 100; n++ {

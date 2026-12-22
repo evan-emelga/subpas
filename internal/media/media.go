@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -17,6 +18,7 @@ import (
 	"strings"
 
 	"github.com/evan-emelga/subpas/internal/align"
+	"github.com/evan-emelga/subpas/internal/subtitle"
 )
 
 // Stream is one audio or subtitle track.
@@ -288,7 +290,7 @@ func toSpans(packets []packet, codec string) []align.Span {
 				end = min(end, packets[i+1].start)
 			}
 		}
-		if end > p.start {
+		if end > p.start && p.start >= 0 && end <= subtitle.MaxTime.Seconds() {
 			out = append(out, align.Span{Start: p.start, End: end})
 		}
 	}
@@ -377,11 +379,11 @@ func dialogueTrack(tracks []Stream) Stream {
 
 // AddSubtitle copies all tracks to a new MKV and adds the subtitle as the
 // default subtitle track. Video and audio data stay the same, bit for bit.
-func AddSubtitle(ctx context.Context, info *Info, subtitle, language, out string, progress func(float64)) error {
+func AddSubtitle(ctx context.Context, info *Info, subtitlePath, language, out string, progress func(float64)) error {
 	if free, err := freeSpace(filepath.Dir(out)); err == nil && free < info.Size+50<<20 {
 		return &SpaceError{Need: info.Size + 50<<20, Free: free}
 	}
-	args := []string{"-v", "error", "-nostdin", "-y", "-i", info.Path, "-i", subtitle,
+	args := []string{"-v", "error", "-nostdin", "-y", "-i", info.Path, "-i", subtitlePath,
 		"-map", "0:V", "-map", "0:a?", "-map", "1:0", "-map", "0:s?", "-map", "0:t?",
 		"-map_metadata", "0", "-map_chapters", "0", "-c", "copy"}
 	for n, s := range info.Subs {
@@ -392,7 +394,24 @@ func AddSubtitle(ctx context.Context, info *Info, subtitle, language, out string
 			args = append(args, fmt.Sprintf("-disposition:s:%d", n+1), "-default")
 		}
 	}
-	part := out + ".part"
+	// ffmpeg writes to a new file with a random name in the same folder.
+	tmp, err := os.CreateTemp(filepath.Dir(out), "subpas-*.part")
+	if err != nil {
+		return err
+	}
+	part := tmp.Name()
+	if err := errors.Join(tmp.Chmod(0o644), tmp.Close()); err != nil {
+		_ = os.Remove(part)
+		return err
+	}
+	if err := addSubtitle(ctx, info, args, language, part, progress); err != nil {
+		_ = os.Remove(part)
+		return err
+	}
+	return os.Rename(part, out)
+}
+
+func addSubtitle(ctx context.Context, info *Info, args []string, language, part string, progress func(float64)) error {
 	args = append(args, "-disposition:s:0", "default", "-metadata:s:s:0", "language="+language,
 		"-max_interleave_delta", "0", "-progress", "pipe:1", "-f", "matroska", part)
 
@@ -412,10 +431,9 @@ func AddSubtitle(ctx context.Context, info *Info, subtitle, language, out string
 		}
 	}
 	if err := cmd.Wait(); err != nil {
-		_ = os.Remove(part)
 		return failure(ctx, "ffmpeg", err, errs)
 	}
-	return os.Rename(part, out)
+	return nil
 }
 
 // SpaceError means that the disk cannot hold a copy of the video.

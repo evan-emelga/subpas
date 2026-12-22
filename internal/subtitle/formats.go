@@ -172,7 +172,7 @@ func fillEnds(cues []Cue) []Cue {
 func dropEmpty(cues []Cue) []Cue {
 	out := cues[:0]
 	for _, c := range cues {
-		if c.Text != "" && c.End > c.Start {
+		if c.Text != "" && c.valid() {
 			out = append(out, c)
 		}
 	}
