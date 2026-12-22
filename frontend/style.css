@@ -90,7 +90,7 @@ main {
   gap: 1rem;
   max-width: 46rem;
   margin: 0 auto;
-  padding: 1.1rem 1.75rem 1.4rem;
+  padding: 1rem 1.75rem 0.9rem;
 }
 
 .message { min-height: 4.9rem; }
@@ -205,7 +205,7 @@ h1 {
 }
 .main:hover:enabled { background: var(--bar-hover); }
 
-.extras { display: grid; gap: 0.8rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.extras { display: grid; gap: 0.7rem; padding-top: 0.9rem; border-top: 1px solid var(--line); }
 .extra strong { font-weight: 600; }
 .nudge { display: flex; align-items: center; gap: 0.5rem; flex: none; }
 .nudge output { min-width: 5.2rem; text-align: center; font-variant-numeric: tabular-nums; }
