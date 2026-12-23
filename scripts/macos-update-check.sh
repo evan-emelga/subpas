@@ -22,6 +22,7 @@ wait_for() { # seconds, then a command
 }
 now() { plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist"; }
 is_new() { [ "$(now)" = "$version" ]; }
+wait_for 20 curl -fs -o /dev/null http://127.0.0.1:8123/latest/download/SHA256SUMS.txt
 
 "$app/Contents/MacOS/SubPas" 2> "$dir/app.log" &
 pid=$!

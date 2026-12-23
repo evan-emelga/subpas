@@ -56,13 +56,16 @@ type NewVersion struct {
 	Ready   bool   `json:"ready"` // downloaded, and the app can install it
 }
 
-// watchUpdates looks for a new version now and every 6 hours.
+// watchUpdates looks for a new version now and every 6 hours. A laptop that just
+// started can be without internet for a moment, so an error waits only 5 minutes.
 func (a *App) watchUpdates() {
 	for {
+		wait := 6 * time.Hour
 		if err := a.checkUpdate(); err != nil {
-			log.Println("update:", err) // no internet is normal, so try again later
+			log.Println("update:", err)
+			wait = 5 * time.Minute
 		}
-		time.Sleep(6 * time.Hour)
+		time.Sleep(wait)
 	}
 }
 
