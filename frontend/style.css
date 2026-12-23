@@ -37,6 +37,8 @@
 html { font-size: 17px; }
 
 body {
+  display: flex;
+  flex-direction: column;
   margin: 0;
   min-height: 100vh;
   background: var(--ground);
@@ -68,6 +70,14 @@ header {
 }
 .name { font-weight: 600; }
 
+.update {
+  margin: 0 auto 0 0.9rem;
+  padding: 0.25rem 0.7rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.update:hover:enabled { background: var(--hover); }
+
 .language { display: flex; gap: 0.15rem; margin-right: -0.6rem; }
 .language button {
   border: 0;
@@ -88,9 +98,18 @@ main {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
+  width: 100%;
   max-width: 46rem;
   margin: 0 auto;
-  padding: 1rem 1.75rem 0.9rem;
+  padding: 1rem 1.75rem 0.3rem;
+}
+
+footer {
+  margin-top: auto;
+  padding: 0 1.75rem 0.4rem;
+  font-size: 0.82rem;
+  text-align: right;
+  color: var(--quiet);
 }
 
 .message { min-height: 4.9rem; }
@@ -204,6 +223,48 @@ h1 {
   font-weight: 600;
 }
 .main:hover:enabled { background: var(--bar-hover); }
+
+.finder { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.7rem; }
+h2 { margin: 0; font-size: 1.05rem; font-weight: 600; }
+.search { display: flex; gap: 0.7rem; }
+.finder input, .finder select {
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+.finder select {
+  appearance: none;
+  padding-right: 2.6rem;
+  /* A small arrow, because Safari draws its own menu much lower than a button. */
+  background: linear-gradient(45deg, transparent 50%, var(--quiet) 50%) right 1.3rem center / 0.36rem 0.36rem no-repeat,
+    linear-gradient(-45deg, transparent 50%, var(--quiet) 50%) right 0.94rem center / 0.36rem 0.36rem no-repeat,
+    var(--surface);
+}
+.search input { flex: 1; user-select: text; }
+.finder p { margin: 0; }
+.choices {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.choices li {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 0.55rem 1.1rem;
+}
+.choices li + li { border-top: 1px solid var(--line); }
+.choices .about > :first-child { overflow-wrap: anywhere; line-height: 1.3; }
+#more { justify-self: start; }
+#elsewhere { padding-top: 0.9rem; border-top: 1px solid var(--line); }
 
 .extras { display: grid; gap: 0.7rem; padding-top: 0.9rem; border-top: 1px solid var(--line); }
 .extra strong { font-weight: 600; }

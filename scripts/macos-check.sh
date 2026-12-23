@@ -4,6 +4,7 @@ set -euo pipefail
 app=$1
 root=$(cd "$(dirname "$0")/.." && pwd)
 dir=$(mktemp -d -t subpas-check)
+trap 'rm -rf "$dir"' EXIT
 cp "$root/internal/job/testdata/clip.mkv" "$dir/My Movie.mkv"
 "$root/scripts/late-subtitle.sh" > "$dir/download.srt"
 # A short PATH proves that the app uses its own ffmpeg.

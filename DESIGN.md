@@ -7,6 +7,8 @@ Mode: operate. Dials: energy 1, rhythm 2, motion 1.
 | One column, one main action for each state | The user does this task once per movie and must not learn the window. |
 | Main button is a dark bar with yellow letters | It looks like a classic movie subtitle. In the dark theme the two colors change places, so that the button stays the strongest element. Yellow appears only on the main action and on the progress. |
 | Film strip: one bar for the full film, from start to end | The same bar shows the progress, the subtitle lines, and the check points at their real times. It is the only graphic. |
+| Subtitle list: one row for each release, with what it shares with the movie file | The user compares only the names. "Same as your movie file: BluRay, 2160p" says why a row is at the top. One click takes the subtitle and matches it. |
+| Update button in the header, version in the bottom corner | They are always in the same place, and they do not move the task. |
 | Cool neutral colors with a teal tint | They keep the yellow clear and are calm next to a dark video player. |
 | Light and dark theme from the computer | The user works in daylight and in the evening. |
 | System font, 17 px base | The text looks familiar, needs no font files, and is easy to read from a distance. |

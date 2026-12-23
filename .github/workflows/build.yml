@@ -15,6 +15,8 @@ concurrency:
 
 env:
   WAILS: github.com/wailsapp/wails/v2/cmd/wails@v2.17.4
+  # An old version that gets its updates from the test computer.
+  OLD: -X main.testVersion=0.0.1 -X main.testReleases=http://127.0.0.1:8123
 
 jobs:
   # Windows needs no C code from us, so Linux can build the app, ffmpeg and the
@@ -59,6 +61,14 @@ jobs:
           name: windows
           path: dist/*
           if-no-files-found: error
+      - name: Build an old version for the update test
+        run: go run "$WAILS" build -platform windows/amd64 -skipbindings -trimpath -webview2 embed -nocolour -o SubPas-old.exe -ldflags "$OLD"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-old
+          path: build/bin/SubPas-old.exe
+          if-no-files-found: error
+          retention-days: 3
 
   windows-test:
     needs: windows-build
@@ -72,9 +82,13 @@ jobs:
         with:
           name: windows
           path: dist
-      - name: Install the app and use it
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-old
+          path: old
+      - name: Install the app, use it and update it
         shell: pwsh
-        run: scripts/windows-check.ps1 -Dist dist -Screenshots screenshots
+        run: scripts/windows-check.ps1 -Dist dist -Old old/SubPas-old.exe -Screenshots screenshots
       - name: Run the tests with the ffmpeg from the app
         shell: pwsh
         run: |
@@ -128,6 +142,12 @@ jobs:
           hdiutil attach -quiet -mountpoint /tmp/subpas dist/*.dmg
           scripts/macos-check.sh /tmp/subpas/SubPas.app
           hdiutil detach -quiet /tmp/subpas
+      - name: Update an old version with the disk image
+        run: |
+          go run "$WAILS" build -platform darwin/arm64 -skipbindings -trimpath -nocolour -ldflags "$OLD"
+          plutil -replace CFBundleShortVersionString -string 0.0.1 build/bin/SubPas.app/Contents/Info.plist
+          codesign --force --deep --sign - build/bin/SubPas.app
+          scripts/macos-update-check.sh build/bin/SubPas.app dist/*.dmg
       - uses: actions/upload-artifact@v7
         with:
           name: macos

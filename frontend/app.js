@@ -6,6 +6,12 @@ let t = TEXT[lang];
 
 // view: "files", "working", "unsure", "done", "combined" or "error"
 const state = { view: 'files', video: null, subtitle: null, result: null, saved: null, mkv: '', nudge: 0, error: null };
+// The list of subtitles to choose from: from the internet, or from a ZIP file.
+const finder = { open: false, status: '', query: '', movies: [], movie: '', items: [], all: false, files: false, search: 0 };
+const tried = new Set(); // subtitles from the list that did not fit
+let picked = ''; // the subtitle from the list that is in use
+let version = '';
+let newVersion = null;
 let work = null; // progress of the current work
 let focusMain = false; // move the keyboard focus to the next main button
 
@@ -36,6 +42,7 @@ function message() {
   const { view, video, subtitle, result } = state;
   switch (view) {
     case 'working': {
+      if (work.stage === 'fetching') return [t.fetching, ''];
       const text = [t.percent(Math.floor(work.fraction * 100))];
       if (work.minutesLeft !== null) text.push(t.left(work.minutesLeft));
       return [t[work.stage], text.join(', ')];
@@ -52,7 +59,7 @@ function message() {
       return [result.sure ? t.doneTitle : t.savedUnsure, `${summary(result)}\n${t.copy}`];
   }
   if (video && subtitle) return [t.readyTitle, t.readyText];
-  if (video) return [t.needSubtitle, t.needText];
+  if (video) return [t.chooseTitle, t.chooseText];
   if (subtitle) return [t.needVideo, t.needText];
   return [t.startTitle, t.startText];
 }
@@ -139,16 +146,129 @@ function render() {
   $('mkv-text').textContent = video ? t.mkvText(number(video.size / 1e9, 1)) : '';
   $('mkv').textContent = t.mkv;
 
+  $('version').textContent = version && t.version(version);
+  $('update').hidden = !newVersion;
+  $('update').disabled = working;
+  if (newVersion) $('update').textContent = (newVersion.ready ? t.updateReady : t.updateOut)(newVersion.version);
+
   renderActions();
+  renderFinder();
+}
+
+const firstRows = 8; // of the subtitle list, before "Show all"
+const finderVisible = () => ['files', 'error'].includes(state.view) && state.video && (finder.open || !state.subtitle);
+
+function renderFinder() {
+  $('finder').hidden = !finderVisible();
+  if (!finderVisible()) return;
+  const { status, movies, movie, items, all, files } = finder;
+  const text = { searching: t.searching, offline: t.offline, noMovie: t.noMovie, ready: items.length ? t.found(items.length) : t.noneFound }[status];
+  $('finder-title').textContent = files ? t.inZip : t.online;
+  $('search').hidden = files;
+  $('query').setAttribute('aria-label', t.query);
+  $('query').placeholder = t.query;
+  $('search-button').textContent = t.search;
+  $('movie').hidden = files || movies.length < 2;
+  $('movie').setAttribute('aria-label', t.movie);
+  $('movie').replaceChildren(...movies.map(m => new Option(m.year ? `${m.name} (${m.year})` : m.name, m.id, false, m.id === movie)));
+  $('finder-text').hidden = files;
+  $('finder-text').textContent = text || '';
+  $('more').hidden = all || items.length <= firstRows;
+  $('more').textContent = t.more(items.length);
+  $('elsewhere').hidden = files || status === 'searching';
+  $('elsewhere-title').textContent = t.elsewhereTitle;
+  $('elsewhere-text').textContent = t.elsewhereText;
+  $('elsewhere-button').textContent = t.elsewhere;
+
+  const shown = status === 'ready' ? items.slice(0, all ? items.length : firstRows) : [];
+  $('choices').hidden = !shown.length;
+  $('choices').replaceChildren(...shown.map(item => {
+    const [li, about, name, details, use] = ['li', 'div', 'span', 'span', 'button'].map(e => document.createElement(e));
+    about.className = 'about';
+    name.textContent = item.release;
+    details.className = 'details';
+    details.textContent = tried.has(item.id) ? t.tried
+      : item.file ? subtitleDetails(item.file) : (item.same || []).length ? t.same(item.same.join(', ')) : '';
+    about.append(...(details.textContent ? [name, details] : [name]));
+    use.type = 'button';
+    use.className = 'plain';
+    use.textContent = t.use;
+    use.setAttribute('aria-label', `${t.use}: ${item.release}`);
+    use.onclick = () => choose(item);
+    li.append(about, use);
+    return li;
+  }));
+}
+
+// search asks for subtitles. query is '' to use the file name, and movie is ''
+// to use the best movie for the title.
+async function search(query = '', movie = '') {
+  const number = ++finder.search;
+  Object.assign(finder, { open: true, status: 'searching', items: [], all: false, files: false });
+  if (!movie) Object.assign(finder, { movies: [], movie: '' });
+  render();
+  let found = null;
+  if (!$('query').value) $('query').value = await backend.Title(state.video.path);
+  try { found = await backend.Find(state.video.path, query, movie); } catch { /* shown as "offline" */ }
+  if (number !== finder.search) return; // a newer search is on its way
+  if (!found) {
+    finder.status = 'offline';
+  } else {
+    if (!movie) finder.movies = found.movies || [];
+    finder.movie = found.movie;
+    finder.items = found.subtitles || [];
+    finder.status = found.movie ? 'ready' : 'noMovie';
+  }
+  render();
+}
+
+// choose takes a subtitle from the list and matches it at once.
+async function choose(item) {
+  picked = item.id;
+  if (!item.file) {
+    begin('fetching');
+    try {
+      state.subtitle = await backend.Fetch(item.id);
+    } catch (e) {
+      state.subtitle = null;
+      return fail(e.code === 'other' ? { code: 'download' } : e);
+    }
+  } else {
+    state.subtitle = item.file;
+  }
+  await match();
+}
+
+// showList goes back to the list after a subtitle that did not fit.
+function showList() {
+  Object.assign(state, { view: 'files', subtitle: null, result: null, error: null });
+  finder.open = true;
+  if (finder.status) render();
+  else search();
+  window.scrollTo(0, 0);
+}
+
+function openList() {
+  finder.open = true;
+  if (finder.status && !finder.files) render();
+  else search();
+}
+
+function forgetList() {
+  finder.search++; // an answer that is on its way is for the old movie
+  Object.assign(finder, { open: false, status: '', movies: [], movie: '', items: [], all: false, files: false });
+  tried.clear();
+  $('query').value = '';
 }
 
 function renderActions() {
   const ready = state.video && state.subtitle;
   const buttons = {
-    files: [['main', t.match, match, !ready]],
+    files: ready || !state.video ? [['main', t.match, match, !ready], ...(ready && !finder.open ? [['plain', t.findOnline, openList]] : [])]
+      : finder.files ? [['plain', t.findOnline, openList]] : [],
     error: ready ? [['main', t.match, match]] : [],
     working: [['plain', t.cancel, () => backend.Cancel()]],
-    unsure: [['main', t.other, () => pick('subtitle')], ['plain', t.saveAnyway, () => save()]],
+    unsure: [['main', t.other, showList], ['plain', t.saveAnyway, () => save()]],
     done: [['main', t.play, () => attempt(backend.Play)], ['plain', t.reveal, () => attempt(backend.Reveal)], ['plain', t.again, reset]],
     combined: [['main', t.reveal, () => attempt(backend.Reveal)], ['plain', t.again, reset]],
   }[state.view];
@@ -159,6 +279,7 @@ function renderActions() {
   const box = $('actions');
   if (box.dataset.key === key) return;
   box.dataset.key = key;
+  box.hidden = !buttons.length;
   focusMain ||= box.contains(document.activeElement) || (state.view === 'files' && !!ready);
   box.replaceChildren(...buttons.map(([style, label, action, disabled]) => {
     const b = document.createElement('button');
@@ -246,14 +367,35 @@ async function attempt(action) {
 async function add(paths) {
   if (state.view === 'working' || !paths.length) return;
   await attempt(async () => {
-    const files = await backend.Inspect(paths);
+    const files = await backend.Inspect(paths, state.video ? state.video.path : '');
+    const film = files.find(f => f.kind === 'video');
+    if (film && (!state.video || film.path !== state.video.path)) {
+      forgetList();
+      // The old subtitle was for the old movie, if it came from the list.
+      if (picked) state.subtitle = null;
+    }
+    picked = '';
+    const subtitles = files.filter(f => f.kind === 'subtitle');
+    if (subtitles.length > 1) {
+      // For example a ZIP file with many subtitles: the user selects one.
+      finder.search++;
+      Object.assign(finder, {
+        open: true, status: 'ready', files: true, all: false, movies: [], movie: '',
+        items: subtitles.map(f => ({ id: f.path, release: f.name, file: f })),
+      });
+      state.subtitle = null;
+      files.splice(0, files.length, ...(film ? [film] : []));
+    } else if (subtitles.length) {
+      finder.open = false; // the user has an own subtitle
+    }
     for (const f of files) {
       // A subtitle from the same folder is only a suggestion.
       if (f.kind === 'subtitle' && state.subtitle && !paths.includes(f.path)) continue;
       state[f.kind] = f;
     }
     Object.assign(state, { view: 'files', result: null, saved: null, mkv: '', nudge: 0, error: null });
-    render();
+    if (state.video && !state.subtitle && !finder.status) search();
+    else render();
   });
 }
 
@@ -295,6 +437,7 @@ async function match() {
     state.result = await backend.Match(state.video.path, state.subtitle.path);
     state.nudge = 0;
     if (!state.result.sure) {
+      if (picked) tried.add(picked);
       state.view = 'unsure';
       render();
       return;
@@ -328,6 +471,8 @@ async function combine() {
 }
 
 function reset() {
+  forgetList();
+  picked = '';
   Object.assign(state, { view: 'files', video: null, subtitle: null, result: null, saved: null, mkv: '', nudge: 0, error: null });
   render();
 }
@@ -337,6 +482,19 @@ $('subtitle-pick').onclick = () => pick('subtitle');
 $('earlier').onclick = () => nudge(-100);
 $('later').onclick = () => nudge(100);
 $('mkv').onclick = combine;
+$('search').onsubmit = e => {
+  e.preventDefault();
+  search($('query').value);
+};
+$('movie').onchange = e => search('', e.target.value);
+$('more').onclick = () => {
+  finder.all = true;
+  render();
+  // The button is gone now, so the keyboard goes on with the first new row.
+  $('choices').querySelectorAll('button')[firstRows]?.focus();
+};
+$('elsewhere-button').onclick = () => backend.OpenSubSource($('query').value);
+$('update').onclick = () => backend.InstallUpdate();
 for (const b of document.querySelectorAll('[data-lang]')) {
   b.onclick = () => {
     lang = b.dataset.lang;
@@ -360,5 +518,16 @@ window.runtime.OnFileDrop((x, y, paths) => {
   add(paths);
 }, false);
 
+function onUpdate(version) {
+  newVersion = version;
+  render();
+}
+window.runtime.EventsOn('update', onUpdate);
+
 render();
 backend.Opened().then(add);
+backend.Update().then(onUpdate);
+backend.Version().then(v => {
+  version = v;
+  render();
+});

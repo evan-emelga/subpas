@@ -21,6 +21,8 @@ VIAddVersionKey "ProductName"     "${INFO_PRODUCTNAME}"
 ManifestDPIAware true
 
 !include "MUI.nsh"
+!include "LogicLib.nsh"
+!include "FileFunc.nsh"
 
 !define MUI_ICON "..\icon.ico"
 !define MUI_UNICON "..\icon.ico"
@@ -58,6 +60,28 @@ FunctionEnd
 Section
     !insertmacro wails.setShellContext
 
+    # SubPas starts an update with /S /UPDATE, and then closes. Windows cannot
+    # replace a program that is open, so wait for up to 30 seconds.
+    StrCpy $R1 0
+    ${DoWhile} ${FileExists} "$INSTDIR\${PRODUCT_EXECUTABLE}"
+        ClearErrors
+        FileOpen $R2 "$INSTDIR\${PRODUCT_EXECUTABLE}" a
+        ${IfNot} ${Errors}
+            FileClose $R2
+            ${ExitDo}
+        ${EndIf}
+        IntOp $R1 $R1 + 1
+        ${If} $R1 > 60
+            # Stop before any file changes. In a normal installation, the installer asks.
+            ${If} ${Silent}
+                SetErrorLevel 3
+                Quit
+            ${EndIf}
+            ${ExitDo}
+        ${EndIf}
+        Sleep 500
+    ${Loop}
+
     !insertmacro wails.webview2runtime
 
     SetOutPath $INSTDIR
@@ -69,12 +93,23 @@ Section
     File "..\..\..\THIRD_PARTY.md"
 
     CreateShortcut "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
-    CreateShortCut "$DESKTOP\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
+    ${GetParameters} $R0
+    ClearErrors
+    ${GetOptions} $R0 "/UPDATE" $R1
+    ${If} ${Errors} # an update does not bring back a shortcut that the user removed
+        CreateShortCut "$DESKTOP\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
+    ${EndIf}
 
     !insertmacro wails.associateFiles
     !insertmacro wails.associateCustomProtocols
 
     !insertmacro wails.writeUninstaller
+
+    ClearErrors
+    ${GetOptions} $R0 "/RESTART" $R1
+    ${IfNot} ${Errors}
+        Exec '"$INSTDIR\${PRODUCT_EXECUTABLE}"'
+    ${EndIf}
 SectionEnd
 
 Section "uninstall"

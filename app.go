@@ -14,9 +14,11 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"github.com/evan-emelga/subpas/internal/align"
+	"github.com/evan-emelga/subpas/internal/find"
 	"github.com/evan-emelga/subpas/internal/job"
 	"github.com/evan-emelga/subpas/internal/media"
 	"github.com/evan-emelga/subpas/internal/subtitle"
+	"github.com/evan-emelga/subpas/internal/update"
 )
 
 var (
@@ -32,13 +34,29 @@ type App struct {
 	cancel context.CancelFunc
 	match  *job.Match
 	output string // the file that Reveal shows
+	found  map[string]find.Subtitle
+	temp   string // folder for downloaded subtitles
+
+	latest  *update.Release
+	ready   *update.Update // nil if the app cannot install the latest version
+	restart bool           // open the app again after the update
 
 	lastStage string
 	lastEvent time.Time
 }
 
-func (a *App) startup(ctx context.Context) { a.ctx = ctx }
-func (a *App) shutdown(context.Context)    { a.Cancel() }
+func (a *App) startup(ctx context.Context) {
+	a.ctx = ctx
+	go a.watchUpdates()
+}
+
+func (a *App) shutdown(context.Context) {
+	a.Cancel()
+	if a.temp != "" {
+		_ = os.RemoveAll(a.temp)
+	}
+	a.applyUpdate()
+}
 
 // File describes one file for the window.
 type File struct {
@@ -67,8 +85,10 @@ func (a *App) Opened() []string {
 }
 
 // PickVideo and PickSubtitle open a file dialog. They return "" after Cancel.
-func (a *App) PickVideo(title string) (string, error)    { return a.pick(title, videoTypes) }
-func (a *App) PickSubtitle(title string) (string, error) { return a.pick(title, subtitleTypes) }
+func (a *App) PickVideo(title string) (string, error) { return a.pick(title, videoTypes) }
+func (a *App) PickSubtitle(title string) (string, error) {
+	return a.pick(title, append(slices.Clone(subtitleTypes), ".zip"))
+}
 
 func (a *App) pick(title string, types []string) (string, error) {
 	return runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
@@ -79,10 +99,22 @@ func (a *App) pick(title string, types []string) (string, error) {
 
 // Inspect reads the details of dropped or selected files. When there is a video
 // but no subtitle, it adds the subtitle from the same folder, if there is
-// exactly one.
-func (a *App) Inspect(paths []string) ([]File, error) {
+// exactly one. A ZIP file gives all subtitles that are in it. video is the movie
+// that is already in the window, or "".
+func (a *App) Inspect(paths []string, video string) ([]File, error) {
+	if i := slices.IndexFunc(paths, isVideo); i >= 0 {
+		video = paths[i]
+	}
 	var out []File
 	for _, p := range paths {
+		if isZip(p) {
+			files, err := a.unzip(p, video)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, files...)
+			continue
+		}
 		f, err := inspect(a.ctx, p)
 		if err != nil {
 			return nil, err

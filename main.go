@@ -29,7 +29,7 @@ func main() {
 	err = wails.Run(&options.App{
 		Title:            "SubPas",
 		Width:            760,
-		Height:           716, // fits a 768 pixel screen with a taskbar
+		Height:           720, // fits a 768 pixel screen with a taskbar
 		MinWidth:         520,
 		MinHeight:        560,
 		AssetServer:      &assetserver.Options{Assets: assets},
