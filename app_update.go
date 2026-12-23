@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	goruntime "runtime"
 	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -114,6 +115,18 @@ func (a *App) InstallUpdate() {
 	} else if latest != nil {
 		runtime.BrowserOpenURL(a.ctx, latest.Page)
 	}
+}
+
+// raise puts the window above the others. After an update, the installer starts
+// the app, and Windows opens a window behind the others if a program in the
+// background starts it.
+func raise(ctx context.Context) {
+	if goruntime.GOOS != "windows" {
+		return
+	}
+	time.Sleep(500 * time.Millisecond) // the window is visible a moment after this call
+	runtime.WindowSetAlwaysOnTop(ctx, true)
+	runtime.WindowSetAlwaysOnTop(ctx, false)
 }
 
 // applyUpdate runs after the window is closed.

@@ -190,7 +190,16 @@ Start-Sleep 1
 [System.Windows.Forms.SendKeys]::SendWait('{TAB}{ENTER}')
 Wait-For 'the update with the button' 60 { Test-NewApp }
 Wait-For 'the new window' 60 { Get-Process SubPas -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $p.Id -and $_.MainWindowHandle -ne 0 } }
-Start-Sleep 4
+Add-Type -Namespace Native -Name User32 -MemberDefinition @'
+[DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(long point);
+[DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr window, uint flags);
+'@
+$b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+$center = [long]($b.Width / 2) -bor ([long]($b.Height / 2) -shl 32)
+Wait-For 'the new window on top of the others' 20 {
+  [Native.User32]::GetAncestor([Native.User32]::WindowFromPoint($center), 2) -eq (Get-Process SubPas).MainWindowHandle
+}
+Start-Sleep 2
 Save-Screen '8-updated'
 Get-Process SubPas | Stop-Process
 Stop-Process $server
