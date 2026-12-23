@@ -127,6 +127,17 @@ Start-Sleep 1
 Test-Subtitle $srt $right
 Stop-Process $p
 
+# One line is too short to compare. The picture must show a clear message.
+"1`r`n00:00:01,000 --> 00:00:02,000`r`nFilm lain`r`n" | Set-Content "$dir\one.srt" -Encoding utf8
+$p = Start-Process "$app\SubPas.exe" -ArgumentList "`"$dir\My Movie (1940).mkv`"", "`"$dir\one.srt`"" -PassThru
+Start-Sleep 8
+[void]$shell.AppActivate($p.Id)
+Start-Sleep 1
+[System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+Start-Sleep 6
+Save-Screen '5b-error'
+Stop-Process $p
+
 # This part uses public services, so it only makes a picture.
 Copy-Item "$dir\My Movie (1940).mkv" "$dir\Charade.1963.1080p.BluRay.mkv"
 $p = Start-Process "$app\SubPas.exe" -ArgumentList "`"$dir\Charade.1963.1080p.BluRay.mkv`"" -PassThru

@@ -42,7 +42,11 @@ func Unzip(path, dir string, types []string, video Name) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		score, _ := compare(video, Parse(name))
+		release := Parse(name)
+		score, _ := compare(video, release)
+		if slices.Equal(Parse(video.Title).words, Parse(release.Title).words) {
+			score += 100 // a ZIP file can have subtitles for more than one movie
+		}
 		items = append(items, item{out, score})
 	}
 	slices.SortStableFunc(items, func(a, b item) int { return cmp.Compare(b.score, a.score) })

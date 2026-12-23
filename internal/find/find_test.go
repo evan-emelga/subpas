@@ -171,7 +171,7 @@ func TestUnzip(t *testing.T) {
 		}
 		names = append(names, filepath.Base(p))
 	}
-	if s := strings.Join(names, ", "); s != "Film.2023.BluRay.srt, evil name.srt, Film.2023.WEB.srt" {
+	if s := strings.Join(names, ", "); s != "Film.2023.BluRay.srt, Film.2023.WEB.srt, evil name.srt" {
 		t.Errorf("got %s", s)
 	}
 }

@@ -93,7 +93,7 @@ const TEXT = {
     noVideo: 'No movie yet', noSubtitle: 'No subtitle yet',
     pick: 'Choose file', change: 'Change',
     pickVideo: 'Choose a movie', pickSubtitle: 'Choose a subtitle',
-    lines: n => `${n} lines`, ind: 'Indonesian', eng: 'English',
+    lines: (text, n) => `${text} ${n === 1 ? 'line' : 'lines'}`, ind: 'Indonesian', eng: 'English',
     hour: 'h', minute: 'min',
 
     startTitle: 'Drop a movie in this window',

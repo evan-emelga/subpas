@@ -1,5 +1,18 @@
 const $ = id => document.getElementById(id);
-const backend = window.go.main.App;
+
+// An error from the app is text with a code and a detail inside. See formatError.
+function problem(error) {
+  try {
+    const { code, detail } = JSON.parse(error.message);
+    if (code) return { code, detail };
+  } catch { /* not from formatError */ }
+  return { code: 'other', detail: String(error) };
+}
+const backend = new Proxy(window.go.main.App, {
+  get: (app, name) => async (...args) => {
+    try { return await app[name](...args); } catch (e) { throw problem(e); }
+  },
+});
 
 let lang = localStorage.getItem('language') || (navigator.language.startsWith('en') ? 'en' : 'id');
 let t = TEXT[lang];
@@ -34,7 +47,7 @@ function videoDetails(v) {
 }
 
 function subtitleDetails(s) {
-  return [t.lines(number(s.lines)), t[s.language]].filter(Boolean).join(', ');
+  return [t.lines(number(s.lines), s.lines), t[s.language]].filter(Boolean).join(', ');
 }
 
 // message returns the title and the text for the current view.
@@ -355,7 +368,7 @@ function fail(error) {
     state.view = state.saved ? 'done' : 'files';
   } else {
     state.view = 'error';
-    state.error = error && error.code ? error : { code: 'other', detail: String(error) };
+    state.error = error && error.code ? error : problem(error);
   }
   render();
 }

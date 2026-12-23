@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"os"
@@ -349,6 +350,8 @@ type Problem struct {
 	Detail string `json:"detail"`
 }
 
+// formatError returns a Problem as JSON text. The window gets each error as the
+// text of a JavaScript Error, so an object loses its fields on the way.
 func formatError(err error) any {
 	var space *media.SpaceError
 	code := "other"
@@ -370,5 +373,6 @@ func formatError(err error) any {
 	case errors.Is(err, fs.ErrNotExist):
 		code = "missing"
 	}
-	return Problem{Code: code, Detail: err.Error()}
+	text, _ := json.Marshal(Problem{Code: code, Detail: err.Error()}) // two strings cannot fail
+	return string(text)
 }
