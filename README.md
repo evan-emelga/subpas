@@ -105,7 +105,7 @@ go run github.com/wailsapp/wails/v2/cmd/wails@v2.17.4 build -skipbindings
 | `internal/update` | downloads and installs new versions |
 | `frontend` | the window, without a build step |
 
-To publish a version, push a tag such as `v1.0.0`. GitHub Actions builds, tests and publishes the files. Installed apps then update themselves, so every release reaches all users. They trust `SHA256SUMS.txt` of the newest release.
+To publish a version, push a tag such as `v1.0.0`. GitHub Actions builds, tests and publishes the files. Installed apps then update themselves, so every release reaches all users. They trust `SHA256SUMS.txt` of the newest release, and the files have no separate signature. So protect the GitHub account with two-factor login.
 
 ## Bahasa Indonesia
 

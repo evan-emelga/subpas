@@ -1,6 +1,9 @@
 // Package update installs newer versions of the app from GitHub releases.
 //
-// A download is used only if its SHA-256 is in the list of the release. The installation runs without administrator rights.
+// A download is used only if its SHA-256 is in the list of the release. This
+// finds a damaged file. It does not protect against a person who can publish a
+// release in the GitHub project, because the list comes from the same place.
+// The installation runs without administrator rights.
 package update
 
 import (
