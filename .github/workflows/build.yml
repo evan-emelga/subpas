@@ -102,15 +102,13 @@ jobs:
           key: ffmpeg-macos-${{ hashFiles('scripts/build-ffmpeg.sh') }}
       - name: Build ffmpeg
         if: steps.ffmpeg.outputs.cache-hit != 'true'
-        run: |
-          brew install --quiet nasm
-          scripts/build-ffmpeg.sh macos
+        run: scripts/build-ffmpeg.sh macos
       - name: Run the tests with the ffmpeg from the app
         run: PATH="$PWD/build/ffmpeg/macos:$PATH" go test ./...
       - name: Set the version
         run: scripts/set-version.sh "$GITHUB_REF" >> "$GITHUB_ENV"
       - name: Build the app
-        run: go run "$WAILS" build -platform darwin/universal -skipbindings -trimpath -nocolour
+        run: go run "$WAILS" build -platform darwin/arm64 -skipbindings -trimpath -nocolour
       - name: Make the disk image
         run: |
           app=build/bin/SubPas.app
@@ -119,7 +117,7 @@ jobs:
           codesign --force --deep --sign - "$app"
           codesign --verify --deep --strict "$app"
           for program in "$app/Contents/MacOS/SubPas" "$app"/Contents/Resources/ff{mpeg,probe}; do
-            lipo "$program" -verify_arch arm64 x86_64
+            [ "$(lipo -archs "$program")" = arm64 ]
           done
           cp -R "$app" image/
           ln -s /Applications image/Applications

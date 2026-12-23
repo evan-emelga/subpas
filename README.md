@@ -13,7 +13,7 @@ Get the newest files from the [Releases page](https://github.com/evan-emelga/sub
 | Computer | File |
 |---|---|
 | Windows 10 or 11 (64-bit) | `SubPas-...-windows-setup.exe`, or the `portable.zip` if you do not want to install |
-| Mac (Apple or Intel) | `SubPas-...-macos.dmg` |
+| Mac with Apple silicon (M1 or newer) | `SubPas-...-macos.dmg` |
 
 The app has no paid certificate, so the first start shows a warning:
 

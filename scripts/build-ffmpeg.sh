@@ -2,7 +2,7 @@
 # Builds small ffmpeg and ffprobe programs with only the parts that SubPas uses.
 #
 #   scripts/build-ffmpeg.sh windows   on Linux, needs gcc-mingw-w64-x86-64 and nasm
-#   scripts/build-ffmpeg.sh macos     on macOS, makes universal programs, needs nasm
+#   scripts/build-ffmpeg.sh macos     on a Mac with Apple silicon
 #   scripts/build-ffmpeg.sh native    for tests on this computer
 #
 # The programs go to build/ffmpeg/<target>/.
@@ -57,14 +57,11 @@ case $target in
     x86_64-w64-mingw32-strip -o "$out/ffprobe.exe" ffprobe.exe
     ;;
   macos)
-    for arch in arm64 x86_64; do
-      name=macos-$arch
-      build --arch=$arch --enable-cross-compile --target-os=darwin --cc="clang -arch $arch" \
-        --extra-cflags=-mmacosx-version-min=11.0 --extra-ldflags=-mmacosx-version-min=11.0
-    done
+    name=macos
+    build --arch=arm64 --cc="clang -arch arm64" \
+      --extra-cflags=-mmacosx-version-min=11.0 --extra-ldflags=-mmacosx-version-min=11.0
     for program in ffmpeg ffprobe; do
-      lipo -create -output "$out/$program" "$work/macos-arm64/$program" "$work/macos-x86_64/$program"
-      strip "$out/$program" 2>/dev/null
+      strip -o "$out/$program" "$program"
       codesign --force --sign - "$out/$program"
     done
     ;;
